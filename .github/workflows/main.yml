@@ -1,0 +1,39 @@
+name: Build ChuChu Charles
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unpack project zip
+        shell: pwsh
+        run: |
+          $z = Get-ChildItem -Filter *.zip | Sort-Object Name | Select-Object -Last 1
+          Expand-Archive -Path $z.FullName -DestinationPath proj
+          Get-ChildItem proj
+      - name: Configure
+        run: cmake -S proj -B build -A x64 -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded
+      - name: Build
+        run: cmake --build build --config Release
+      - name: Package exe with assets
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Path dist/ChuChuCharles | Out-Null
+          Copy-Item build/Release/ChuChuCharles.exe dist/ChuChuCharles/
+          Copy-Item build/Release/assets dist/ChuChuCharles/assets -Recurse
+          Compress-Archive -Path dist/ChuChuCharles -DestinationPath ChuChuCharles-windows.zip
+      - name: Publish release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "v1-${{ github.run_number }}" ChuChuCharles-windows.zip --title "ChuChu Charles" --notes "Windows build"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ChuChuCharles-windows
+          path: ChuChuCharles-windows.zip
+          
